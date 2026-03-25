@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<meta charset="UTF-8">
+<title>තරඟ විභාග අත්වැල</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+
+body{
+font-family:"Noto Sans Sinhala",sans-serif;
+margin:0;
+background:linear-gradient(135deg,#ff9a9e,#fad0c4,#fad0c4,#fbc2eb);
+min-height:100vh;
+display:flex;
+align-items:center;
+justify-content:center;
+}
+
+#container{
+width:100%;
+max-width:430px;
+padding:15px;
+}
+
+.card{
+background:rgba(255,255,255,0.95);
+border-radius:25px;
+padding:25px;
+box-shadow:0 15px 35px rgba(0,0,0,0.25);
+text-align:center;
+backdrop-filter:blur(10px);
+}
+
+h1{
+font-size:22px;
+color:#ff4081;
+}
+
+.levelMap{
+display:flex;
+flex-direction:column;
+gap:14px;
+margin-top:20px;
+}
+
+.levelBtn{
+color:white;
+border:none;
+border-radius:15px;
+padding:15px;
+font-size:18px;
+cursor:pointer;
+transition:.25s;
+}
+
+.levelBtn.orange{
+background:linear-gradient(45deg,#ff9800,#ff5722);
+}
+
+.levelBtn.green{
+background:linear-gradient(45deg,#4caf50,#2e7d32);
+}
+
+.levelBtn:hover{
+transform:scale(1.05);
+}
+
+.questionCard{
+font-size:22px;
+margin-top:15px;
+line-height:1.4;
+}
+
+.timer{
+width:70px;
+height:70px;
+border-radius:50%;
+border:6px solid #ff9800;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:24px;
+margin:15px auto;
+background:white;
+}
+
+.progressBar{
+width:100%;
+height:10px;
+background:#eee;
+border-radius:10px;
+margin-top:10px;
+}
+
+.progressFill{
+height:100%;
+width:0%;
+background:#4caf50;
+border-radius:10px;
+transition:.4s;
+}
+
+.answer{
+font-size:22px;
+color:#2e7d32;
+margin-top:12px;
+}
+
+button{
+padding:12px 18px;
+border:none;
+border-radius:12px;
+font-size:16px;
+background:#4caf50;
+color:white;
+margin:6px;
+cursor:pointer;
+transition:.2s;
+}
+
+button:hover{
+transform:scale(1.05);
+}
+
+.confetti{
+font-size:42px;
+animation:jump 1s infinite alternate;
+}
+
+@keyframes jump{
+from{transform:translateY(0)}
+to{transform:translateY(-10px)}
+}
+
+.smallText{
+font-size:13px;
+margin-top:5px;
+opacity:0.9;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div id="container">
+
+<!-- MENU -->
+<div id="menu" class="card">
+<h1>තරඟ විභාග සාමාන්‍ය දැනීම</h1>
+<div id="levelMap" class="levelMap"></div>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="card" style="display:none">
+
+<h2 id="levelTitle"></h2>
+
+<div id="progressText"></div>
+
+<div class="progressBar">
+<div id="progressFill" class="progressFill"></div>
+</div>
+
+<div id="question" class="questionCard"></div>
+
+<div class="timer">
+<span id="timer">10</span>
+</div>
+
+<div id="answer" class="answer"></div>
+
+<button id="nextBtn" onclick="nextQuestion()" style="display:none">
+ඊළඟ ප්‍රශ්නය
+</button>
+
+</div>
+
+<!-- COMPLETE -->
+<div id="complete" class="card" style="display:none">
+
+<div class="confetti">🎉🎊🎉</div>
+
+<h2>Quiz Complete!</h2>
+<p>Go to main menu to next QUIZ</p>
+
+</div>
+
+</div>
+
+<script>
+
+/* SHEET URL */
+let sheetURL="https://docs.google.com/spreadsheets/d/e/2PACX-1vTZhLa31EvPGDSLYjj9308Vh-qI6Uz3JkAQx2B2qUQgyIHo7CJnPTU-try-spmcEQo6BpkI0bQEmVWH/pub?output=csv";
+
+/* DATA */
+let questions=[];
+let levelSize=10;
+
+let currentLevel=0;
+let currentIndex=0;
+
+/* TIMER */
+let timerInterval;
+let duration=10;
+
+/* COMPLETED SAVE */
+let completedLevels = JSON.parse(localStorage.getItem("completedLevels") || "[]");
+
+/* LOAD QUESTIONS */
+fetch(sheetURL)
+.then(r=>r.text())
+.then(data=>{
+parseCSV(data);
+createLevels();
+});
+
+/* CSV PARSER */
+function parseCSV(data){
+let rows=data.split("\n").slice(1);
+rows.forEach(r=>{
+let c=r.split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/);
+if(c[0] && c[1]){
+questions.push({
+question:c[0].trim(),
+answer:c[1].trim()
+});
+}
+});
+}
+
+/* CREATE LEVELS */
+function createLevels(){
+let total=questions.length;
+let levels=Math.ceil(total/levelSize);
+
+let html="";
+for(let i=0;i<levels;i++){
+
+let start=(i*10)+1;
+let end=Math.min((i+1)*10,total);
+
+let isDone = completedLevels.includes(i);
+
+html+=`
+<button class="levelBtn ${isDone?'green':'orange'}" onclick="openLevel(${i})">
+QUIZ ${(i+1).toString().padStart(2,'0')}
+<div style="font-size:13px">${start} - ${end}</div>
+<div class="smallText">${isDone?'Completed / Try Again':'Take Quiz'}</div>
+</button>
+`;
+}
+
+document.getElementById("levelMap").innerHTML=html;
+}
+
+/* OPEN LEVEL */
+function openLevel(l){
+currentLevel=l;
+currentIndex=l*10;
+
+document.getElementById("menu").style.display="none";
+document.getElementById("quiz").style.display="block";
+
+document.getElementById("levelTitle").innerHTML="QUIZ "+(l+1);
+
+loadQuestion();
+}
+
+/* LOAD QUESTION */
+function loadQuestion(){
+
+clearInterval(timerInterval);
+
+document.getElementById("answer").innerHTML="";
+document.getElementById("nextBtn").style.display="none";
+
+let q=questions[currentIndex];
+if(!q){
+backMenu();
+return;
+}
+
+document.getElementById("question").innerHTML=q.question;
+
+updateProgress();
+startTimer();
+}
+
+/* PROGRESS */
+function updateProgress(){
+let qNum=currentIndex-(currentLevel*10)+1;
+
+document.getElementById("progressText").innerHTML=
+"ප්‍රශ්නය "+qNum+" / 10";
+
+document.getElementById("progressFill").style.width=
+(qNum/10)*100+"%";
+}
+
+/* TIMER */
+function startTimer(){
+
+let timeLeft=duration;
+document.getElementById("timer").innerHTML=timeLeft;
+
+timerInterval=setInterval(()=>{
+
+timeLeft--;
+document.getElementById("timer").innerHTML=timeLeft;
+
+if(timeLeft<=0){
+clearInterval(timerInterval);
+showAnswer();
+}
+
+},1000);
+
+}
+
+/* SHOW ANSWER */
+function showAnswer(){
+document.getElementById("answer").innerHTML=
+"පිළිතුර : "+questions[currentIndex].answer;
+
+document.getElementById("nextBtn").style.display="inline";
+}
+
+/* NEXT */
+function nextQuestion(){
+currentIndex++;
+
+if(currentIndex>=((currentLevel+1)*10)){
+levelComplete();
+}else{
+loadQuestion();
+}
+}
+
+/* COMPLETE */
+function levelComplete(){
+
+if(!completedLevels.includes(currentLevel)){
+completedLevels.push(currentLevel);
+localStorage.setItem("completedLevels", JSON.stringify(completedLevels));
+}
+
+document.getElementById("quiz").style.display="none";
+document.getElementById("complete").style.display="block";
+
+createLevels(); // update colors
+}
+
+/* MENU */
+function backMenu(){
+clearInterval(timerInterval);
+
+document.getElementById("quiz").style.display="none";
+document.getElementById("complete").style.display="none";
+document.getElementById("menu").style.display="block";
+}
+
+</script>
+
+</body>
+</html>
